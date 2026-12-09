@@ -2,7 +2,6 @@ package com.gopaysoundbox.app
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -25,6 +24,7 @@ import com.gopaysoundbox.app.data.ServiceHealthMonitor
 import com.gopaysoundbox.app.data.SettingsRepository
 import com.gopaysoundbox.app.data.TransactionRepository
 import com.gopaysoundbox.app.data.VoiceGender
+import com.gopaysoundbox.app.service.DeviceOptimizationHelper
 import com.gopaysoundbox.app.service.GopayNotificationListener
 import com.gopaysoundbox.app.service.ServiceUtils
 import com.gopaysoundbox.app.service.SoundboxForegroundService
@@ -79,13 +79,14 @@ class MainActivity : ComponentActivity() {
                     health = health,
                     settings = settings,
                     permissions = permissionState,
+                    oemGuide = DeviceOptimizationHelper.getGuideInfo(),
                     records = records,
                     todayTotal = todayTotal,
                     todayCount = todayCount,
                     onOpenListenerSettings = { openNotificationListenerSettings() },
                     onRequestPostNotifications = { requestPostNotifications() },
                     onRequestBatteryOptimization = { requestIgnoreBatteryOptimization() },
-                    onOpenMiuiAutostart = { openMiuiAutostartSettings() },
+                    onOpenMiuiAutostart = { DeviceOptimizationHelper.openOemBackgroundSettings(this) },
                     onTestSound = {
                         val currentSettings = SettingsRepository.settings.value
                         val spoken = SpeechTemplateFormatter.render(
@@ -253,31 +254,6 @@ class MainActivity : ComponentActivity() {
                 openAppDetailsSettings()
             }
         }
-    }
-
-    private fun openMiuiAutostartSettings() {
-        val miuiIntents = listOf(
-            Intent().setComponent(
-                ComponentName(
-                    "com.miui.securitycenter",
-                    "com.miui.permcenter.autostart.AutoStartManagementActivity"
-                )
-            ),
-            Intent().setComponent(
-                ComponentName(
-                    "com.miui.securitycenter",
-                    "com.miui.powercenter.PowerSettings"
-                )
-            )
-        )
-        for (intent in miuiIntents) {
-            try {
-                startActivity(intent)
-                return
-            } catch (_: Exception) {
-            }
-        }
-        openAppDetailsSettings()
     }
 
     private fun openAppDetailsSettings() {
