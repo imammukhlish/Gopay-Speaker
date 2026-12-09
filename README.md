@@ -55,3 +55,7 @@ Agar aplikasi tidak pernah dimatikan oleh sistem:
 3. Atur baterai ke **Tidak ada pembatasan (*No restrictions*)**.
 4. Aktifkan **Mulai Otomatis (*Autostart*)** di pengaturan MIUI dan **kunci (gembok)** aplikasi di *Recent Apps*.
 5. Di pengaturan notifikasi aplikasi **GoPay Merchant**, biarkan *Tampilkan notifikasi* tetap **Aktif** (Anda boleh menonaktifkan suara/getarnya agar tidak bentrok dengan suara Soundbox).
+
+## Lisensi
+
+Proyek ini dilisensikan di bawah [MIT License](LICENSE).
