@@ -1,31 +1,87 @@
 package com.gopaysoundbox.app.audio
 
+import android.content.Context
+import android.content.res.AssetFileDescriptor
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.MediaPlayer
+import com.gopaysoundbox.app.R
 import com.gopaysoundbox.app.data.ChimeMode
 import com.gopaysoundbox.app.data.LogLevel
 import com.gopaysoundbox.app.data.ServiceHealthMonitor
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
 
-/**
- * Synthesizes and plays opening chime tones via AudioTrack.
- * Uses MODE_STATIC properly: a newly created MODE_STATIC AudioTrack starts in
- * STATE_NO_STATIC_DATA (2) and transitions to STATE_INITIALIZED (1) only AFTER write().
- */
 object ChimePlayer {
     private const val TAG = "ChimePlayer"
     private const val SAMPLE_RATE = 44_100
     private val coinChimeSamples: ShortArray by lazy { generateCoinChimeSamples() }
     private val bellShortSamples: ShortArray by lazy { generateBellShortSamples() }
 
-    fun play(mode: ChimeMode) {
+    fun play(context: Context, mode: ChimeMode) {
         when (mode) {
-            ChimeMode.COIN_CHIME -> playSamples(coinChimeSamples)
+            ChimeMode.COIN_CHIME -> playRawCoinSound(context)
             ChimeMode.BELL_SHORT -> playSamples(bellShortSamples)
             ChimeMode.NONE -> Unit
+        }
+    }
+
+    private fun playRawCoinSound(context: Context) {
+        var player: MediaPlayer? = null
+        var afd: AssetFileDescriptor? = null
+        try {
+            afd = context.resources.openRawResourceFd(R.raw.coin_chime)
+            val latch = CountDownLatch(1)
+            var playbackError = false
+
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+
+            player = MediaPlayer().apply {
+                setAudioAttributes(attributes)
+                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                setOnCompletionListener { latch.countDown() }
+                setOnErrorListener { _, what, extra ->
+                    ServiceHealthMonitor.log(
+                        LogLevel.WARN,
+                        TAG,
+                        "MediaPlayer coin error (what=$what, extra=$extra)"
+                    )
+                    playbackError = true
+                    latch.countDown()
+                    true
+                }
+                prepare()
+                setVolume(1.0f, 1.0f)
+                start()
+            }
+
+            latch.await(4, TimeUnit.SECONDS)
+            if (playbackError) {
+                playSamples(coinChimeSamples)
+            }
+        } catch (e: Exception) {
+            ServiceHealthMonitor.log(
+                LogLevel.WARN,
+                TAG,
+                "Gagal memutar MP3 koin, fallback ke nada sintetis: ${e.message}"
+            )
+            playSamples(coinChimeSamples)
+        } finally {
+            try {
+                player?.release()
+            } catch (_: Exception) {
+            }
+            try {
+                afd?.close()
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -93,7 +149,6 @@ object ChimePlayer {
         val n2 = (SAMPLE_RATE * 105) / 1000
         val n3 = (SAMPLE_RATE * 290) / 1000
         val out = ShortArray(n1 + n2 + n3)
-        // Crisp golden coin sparkle: E6 -> A6 -> E7
         fillTone(out, offset = 0, count = n1, freqHz = 1318.51, decayRate = 11.0, harmonic = 0.35)
         fillTone(out, offset = n1, count = n2, freqHz = 1760.00, decayRate = 11.0, harmonic = 0.35)
         fillTone(out, offset = n1 + n2, count = n3, freqHz = 2637.02, decayRate = 7.0, harmonic = 0.30)
@@ -104,7 +159,6 @@ object ChimePlayer {
         val tone1Samples = (SAMPLE_RATE * 165) / 1000
         val tone2Samples = (SAMPLE_RATE * 285) / 1000
         val out = ShortArray(tone1Samples + tone2Samples)
-        // Warm two-tone ding-dong: A5 -> D6
         fillTone(out, offset = 0, count = tone1Samples, freqHz = 880.00, decayRate = 8.0, harmonic = 0.25)
         fillTone(out, offset = tone1Samples, count = tone2Samples, freqHz = 1174.66, decayRate = 6.5, harmonic = 0.25)
         return out

@@ -135,7 +135,7 @@ object SpeechEngine {
                 boostMediaVolumeIfNeeded(audioManager, settings.minVolumePercent)
             }
 
-            ChimePlayer.play(settings.chimeMode)
+            ChimePlayer.play(ctx, settings.chimeMode)
 
             val gender = request.overrideVoiceGender ?: settings.voiceGender
             val spokenOk = speakWithAutoRecovery(
