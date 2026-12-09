@@ -1,0 +1,20 @@
+# Gradle & Build outputs
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+
+# IDE & Local config
+.idea/
+*.iml
+local.properties
+
+# Signing keys & credentials (NEVER commit to Git)
+*.jks
+*.keystore
+keystore.properties
+
+# OS generated
+.DS_Store
+Thumbs.db
